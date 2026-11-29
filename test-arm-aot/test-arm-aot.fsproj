@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>TestArmAot</RootNamespace>
     <InvariantGlobalization>true</InvariantGlobalization>
     <RuntimeIdentifierUP>$(RuntimeIdentifier.Replace("-","_").ToUpper().Insert(0,"RID_"))</RuntimeIdentifierUP>
@@ -21,7 +21,7 @@
 
   <Import Project="../PublishAotCross/src/PublishAotCross.targets" />
   <ItemGroup>
-    <PackageReference Include="FSharpPlus" Version="1.7.0" />
+    <PackageReference Include="FSharpPlus" Version="1.9.1" />
   </ItemGroup>
 
 </Project>
