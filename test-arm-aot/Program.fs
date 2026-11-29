@@ -3,20 +3,26 @@
 open System
 open FSharpPlus
 
+let inline pr (s: string) =
+    Console.Write s
+
+let inline prn (s: string) =
+    Console.WriteLine s
+
 [<EntryPoint>]
 let main _argv =
-    printfn "Running on .NET %s" (System.Environment.Version.ToString())
+    prn $"Running on .NET {System.Environment.Version.ToString()}"
 
     if IO.File.Exists "/proc/cpuinfo" then
         "/proc/cpuinfo"
         |> IO.File.ReadAllText
         |> String.split [ "\n" ]
-        |> Seq.filter (fun x -> x.Contains("model name"))
+        |> Seq.filter (fun x -> x.Contains "model name")
         |> Seq.head
         |> String.split [ ":" ]
         |> Seq.item 1
-        |> printfn "CPU: %s"
+        |> fun s -> prn $"CPU: {s}"
     else
-        printfn "Hello World from F#!"
+        prn "Hello World from F#!"
 
     0 // return an integer exit code
