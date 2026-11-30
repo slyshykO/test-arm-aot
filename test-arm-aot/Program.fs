@@ -3,11 +3,9 @@
 open System
 open FSharpPlus
 
-let inline pr (s: string) =
-    Console.Write s
+let inline pr (s: string) = Console.Write s
 
-let inline prn (s: string) =
-    Console.WriteLine s
+let inline prn (s: string) = Console.WriteLine s
 
 [<EntryPoint>]
 let main _argv =

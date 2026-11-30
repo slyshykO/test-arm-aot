@@ -1,5 +1,4 @@
-
-module IsMain = 
+module IsMain =
     open System
     open System.IO
 
@@ -23,13 +22,28 @@ module IsMain =
 [<Literal>]
 let rootDir = __SOURCE_DIRECTORY__
 
-module Args = 
+module Args =
 
     open System
 
-    let subcommand () =
+    let args () =
         let argv = fsi.CommandLineArgs
-        if argv.Length > 1 then Some argv.[1] else None
+        if argv.Length > 1 then argv.[1..] else [||]
+
+    let subcommand () =
+        let args = args ()
+
+        if args.Length > 1 then
+            if
+                args.[1].StartsWith("--", StringComparison.OrdinalIgnoreCase)
+                || args.[1].StartsWith("-", StringComparison.OrdinalIgnoreCase)
+            then
+                None
+            else
+                Some args.[1]
+        else
+            None
+
     let hasSubcommand (sub: string) =
         match subcommand () with
         | Some s when String.Equals(s, sub, StringComparison.OrdinalIgnoreCase) -> true
@@ -37,7 +51,10 @@ module Args =
 
     let helpRequested () =
         fsi.CommandLineArgs
-        |> Array.exists (function "-h" | "--help" -> true | _ -> false)
+        |> Array.exists (function
+            | "-h"
+            | "--help" -> true
+            | _ -> false)
 
 module ToolDiscovery =
     open System
@@ -48,44 +65,60 @@ module ToolDiscovery =
     open System.Text.RegularExpressions
 
     type Tool =
-        { Executable: string
-          Version: string }
+        {
+            Executable: string
+            Version: string
+        }
 
         member this.BinDirectory = Path.GetDirectoryName this.Executable
 
     let private isWindows = OperatingSystem.IsWindows()
-    let private homeDir = Environment.GetFolderPath Environment.SpecialFolder.UserProfile
+
+    let private homeDir =
+        Environment.GetFolderPath Environment.SpecialFolder.UserProfile
+
     let private pathComparer =
-        if isWindows then StringComparer.OrdinalIgnoreCase else StringComparer.Ordinal
+        if isWindows then
+            StringComparer.OrdinalIgnoreCase
+        else
+            StringComparer.Ordinal
 
     let searchDirectories () =
-        [ if not (String.IsNullOrWhiteSpace homeDir) then
-              Path.Combine(homeDir, "bin")
-              Path.Combine(homeDir, "bin", "_compilers")
-              Path.Combine(homeDir, "bin", "compilers")
-          if isWindows then "D:/bin/_compilers"
-          "/opt" ]
+        [
+            if not (String.IsNullOrWhiteSpace homeDir) then
+                Path.Combine(homeDir, "bin")
+                Path.Combine(homeDir, "bin", "_compilers")
+                Path.Combine(homeDir, "bin", "compilers")
+            if isWindows then
+                "D:/bin/_compilers"
+            "/opt"
+        ]
 
     let private executableName name =
         if isWindows then name + ".exe" else name
 
     let private normalizePath (path: string) =
         let path = path.Trim().Trim('"')
+
         let path =
             if path.StartsWith("~/") || path.StartsWith("~\\") then
                 Path.Combine(homeDir, path.Substring 2)
             else
                 path
+
         Path.GetFullPath path
 
-    let private versionPattern = @"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?"
+    let private versionPattern =
+        @"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?"
 
     // Ignore build metadata; compare numeric prerelease identifiers numerically.
     // A release sorts after prereleases with the same major/minor/patch version.
     let private versionKey (version: string) =
         let parts = version.Split('+').[0].Split([| '-' |], 2)
+
         let prerelease =
-            if parts.Length = 1 then []
+            if parts.Length = 1 then
+                []
             else
                 parts.[1].Split('.')
                 |> Array.map (fun part ->
@@ -93,14 +126,18 @@ module ToolDiscovery =
                     | true, number -> Choice1Of2 number
                     | _ -> Choice2Of2 part)
                 |> Array.toList
+
         Version.Parse parts.[0], parts.Length = 1, prerelease
 
     let private tryProbe name path =
         try
-            if String.IsNullOrWhiteSpace path then None
+            if String.IsNullOrWhiteSpace path then
+                None
             else
                 let path = normalizePath path
-                if not (File.Exists path) then None
+
+                if not (File.Exists path) then
+                    None
                 else
                     let startInfo =
                         ProcessStartInfo(
@@ -109,56 +146,83 @@ module ToolDiscovery =
                             UseShellExecute = false,
                             CreateNoWindow = true,
                             RedirectStandardOutput = true,
-                            RedirectStandardError = true)
+                            RedirectStandardError = true
+                        )
+
                     use child = new Process(StartInfo = startInfo)
-                    if not (child.Start()) then None
+
+                    if not (child.Start()) then
+                        None
                     else
                         let stdout = child.StandardOutput.ReadToEndAsync()
                         let stderr = child.StandardError.ReadToEndAsync()
+
                         if not (child.WaitForExit 5000) then
                             child.Kill(true)
                             None
                         else
                             let output = stdout.GetAwaiter().GetResult()
                             let errors = stderr.GetAwaiter().GetResult()
+
                             let pattern =
-                                if name = "zig" then "^\\s*(" + versionPattern + ")\\s*$"
-                                else @"\bclang version\s+(" + versionPattern + ")"
+                                if name = "zig" then
+                                    "^\\s*(" + versionPattern + ")\\s*$"
+                                else
+                                    @"\bclang version\s+(" + versionPattern + ")"
+
                             let result = Regex.Match(output + "\n" + errors, pattern, RegexOptions.IgnoreCase)
+
                             if child.ExitCode = 0 && result.Success then
-                                let tool = { Executable = path; Version = result.Groups.[1].Value }
+                                let tool =
+                                    {
+                                        Executable = path
+                                        Version = result.Groups.[1].Value
+                                    }
                                 // Reject version strings we cannot order.
                                 versionKey tool.Version |> ignore
                                 Some tool
-                            else None
-        with _ -> None
+                            else
+                                None
+        with _ ->
+            None
 
     // Follow installation links, but visit their real directories only once to
     // avoid cycles and rescanning overlapping roots such as ~/bin/_compilers.
     let private installationDirectories roots =
         let visited = HashSet<string>(pathComparer)
-        let rec scan path = seq {
-            let directory =
-                try
-                    let info = DirectoryInfo(normalizePath path)
-                    if not info.Exists then None
-                    elif info.Attributes.HasFlag FileAttributes.ReparsePoint then
-                        let target = info.ResolveLinkTarget(true)
-                        if isNull target then None else Some target.FullName
-                    else Some info.FullName
-                with _ -> None
-            match directory with
-            | Some directory when visited.Add directory ->
-                yield directory
-                let children =
-                    try Directory.GetDirectories directory
-                    with
-                    | :? IOException -> [||]
-                    | :? UnauthorizedAccessException -> [||]
-                for child in Array.sort children do
-                    yield! scan child
-            | _ -> ()
-        }
+
+        let rec scan path =
+            seq {
+                let directory =
+                    try
+                        let info = DirectoryInfo(normalizePath path)
+
+                        if not info.Exists then
+                            None
+                        elif info.Attributes.HasFlag FileAttributes.ReparsePoint then
+                            let target = info.ResolveLinkTarget(true)
+                            if isNull target then None else Some target.FullName
+                        else
+                            Some info.FullName
+                    with _ ->
+                        None
+
+                match directory with
+                | Some directory when visited.Add directory ->
+                    yield directory
+
+                    let children =
+                        try
+                            Directory.GetDirectories directory
+                        with
+                        | :? IOException -> [||]
+                        | :? UnauthorizedAccessException -> [||]
+
+                    for child in Array.sort children do
+                        yield! scan child
+                | _ -> ()
+            }
+
         roots |> Seq.collect scan
 
     let private pathDirectories () =
@@ -168,20 +232,26 @@ module ToolDiscovery =
             value.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             |> Seq.choose (fun path ->
                 try
-                    if String.IsNullOrWhiteSpace path then None
-                    else Some(normalizePath path)
-                with _ -> None)
+                    if String.IsNullOrWhiteSpace path then
+                        None
+                    else
+                        Some(normalizePath path)
+                with _ ->
+                    None)
 
     let private newestIn name directories =
         let seen = HashSet<string>(pathComparer)
+
         directories
         |> Seq.map (fun directory -> Path.Combine(directory, executableName name))
         |> Seq.filter seen.Add
         |> Seq.choose (tryProbe name)
-        |> Seq.fold (fun best candidate ->
-            match best with
-            | Some current when versionKey current.Version >= versionKey candidate.Version -> best
-            | _ -> Some candidate) None
+        |> Seq.fold
+            (fun best candidate ->
+                match best with
+                | Some current when versionKey current.Version >= versionKey candidate.Version -> best
+                | _ -> Some candidate)
+            None
 
     let private findInstalled name =
         match searchDirectories () |> installationDirectories |> newestIn name with
@@ -205,7 +275,8 @@ module ToolDiscovery =
                 Environment.ExitCode <- 1
 
 let usage () =
-    printfn """Usage:
+    printfn
+        """Usage:
   build.bat <subcommand> [options]
   dotnet fsi --exec build.fsx -- <subcommand> [options]
 
@@ -220,7 +291,8 @@ Environment:
 """
 
 let main () =
-    if Args.helpRequested () then usage ()
+    if Args.helpRequested () then
+        usage ()
     else
         match Args.subcommand () with
         | None -> usage ()
