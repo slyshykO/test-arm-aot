@@ -304,6 +304,114 @@ module ToolDiscovery =
                 eprintfn "%s not found in the compiler directories or PATH." name
                 Environment.ExitCode <- 1
 
+module RunCmd =
+    open System
+    open System.Diagnostics
+
+
+    [<Literal>]
+    let processTimeoutMs = 30000
+
+    let isWindows =
+        let pID = System.Environment.OSVersion.Platform
+        pID = PlatformID.Win32NT || pID = PlatformID.Win32Windows
+
+    let isUnix =
+        let pID = System.Environment.OSVersion.Platform
+        pID = PlatformID.Unix
+
+    let shell () =
+        if isWindows then "cmd.exe" else "/bin/sh"
+
+    let shellCmdArg () = if isWindows then "/C" else "-c"
+
+    let run (exe: string) (runArgs: string seq) (extraEnvVars: (string * string) seq option) =
+
+        let startInfo = ProcessStartInfo(exe, runArgs)
+
+        let origPath =
+            Environment.GetEnvironmentVariable "PATH"
+            |> Option.ofObj
+            |> Option.defaultValue ""
+
+        let envPathSep = if isWindows then ";" else ":"
+
+        let pathEntries (value: string) =
+            value.Split(envPathSep, StringSplitOptions.RemoveEmptyEntries)
+            |> Seq.filter (fun p -> not (String.IsNullOrWhiteSpace p) && not (p.Contains ' '))
+
+        let clearPath = pathEntries origPath |> String.concat envPathSep
+
+        startInfo.UseShellExecute <- false
+        startInfo.Environment.["PATH"] <- clearPath
+
+        let nameComparison =
+            if isWindows then
+                StringComparison.OrdinalIgnoreCase
+            else
+                StringComparison.Ordinal
+
+        for name, value in extraEnvVars |> Option.defaultValue Seq.empty do
+            if String.Equals(name, "PATH", nameComparison) then
+                startInfo.Environment.["PATH"] <-
+                    Seq.append (pathEntries value) (pathEntries startInfo.Environment.["PATH"])
+                    |> String.concat envPathSep
+            else
+                startInfo.Environment.[name] <- value
+
+        use child = new Process(StartInfo = startInfo)
+
+        if not (child.Start()) then
+            failwithf "Failed to start process: %s" exe
+
+
+        if not (child.WaitForExit processTimeoutMs) then
+            child.Kill(true)
+            failwithf "Process timed out: %s" exe
+
+        if child.ExitCode <> 0 then
+            failwithf "Process exited with code %d: %s\n" child.ExitCode exe
+
+module Build =
+    open System
+
+    let build () =
+        let zigPath =
+            match ToolDiscovery.findZig () with
+            | Some tool ->
+                tool.Executable
+                |> System.IO.Path.GetFullPath
+                |> System.IO.Path.GetDirectoryName
+                |> fun dir ->
+                    if String.IsNullOrWhiteSpace dir then
+                        failwith "Zig executable path is invalid."
+                    else
+                        dir
+            | None ->
+                eprintfn "Zig not found. Please install Zig or set ZIG_BIN environment variable."
+                failwith "Zig not found."
+
+        let llvmObjcopyPath =
+            match ToolDiscovery.findLlvmObjcopy () with
+            | Some tool ->
+                tool.Executable
+                |> System.IO.Path.GetFullPath
+                |> System.IO.Path.GetDirectoryName
+                |> fun dir ->
+                    if String.IsNullOrWhiteSpace dir then
+                        failwith "llvm-objcopy executable path is invalid."
+                    else
+                        dir
+            | None ->
+                eprintfn "llvm-objcopy not found. Please install LLVM or ensure it's in your PATH."
+                failwith "llvm-objcopy not found."
+
+        let extraPath = zigPath + string IO.Path.PathSeparator + llvmObjcopyPath
+        RunCmd.run "dotnet" [ "publish"; "-r"; "linux-arm"; "-p:PublishAot=True" ] (Some [ ("PATH", extraPath) ])
+
+        printfn "Building the project..."
+        // Add your build logic here
+
 let usage () =
     printfn
         """Usage:
@@ -313,6 +421,7 @@ let usage () =
 
 Subcommands:
   tools        Find Zig and llvm-objcopy (including llvm-objcopy-XX) and print their versions and paths.
+  build        Build the project for the specified target platform.
 
 Options:
   -h, --help   Show this help.
@@ -328,6 +437,7 @@ let main () =
         match Args.subcommand () with
         | None -> usage ()
         | Some _ when Args.hasSubcommand "tools" -> ToolDiscovery.printTools ()
+        | Some _ when Args.hasSubcommand "build" -> Build.build ()
         | Some subcommand ->
             eprintfn "Unknown subcommand: %s" subcommand
             usage ()
