@@ -1,6 +1,6 @@
 @echo off
 
-dotnet fsi --exec "%~dp0\build.fsx" %*
+dotnet fsi --exec "%~dp0\build.fsx" -- %*
 
 :ok
 exit /b 0
