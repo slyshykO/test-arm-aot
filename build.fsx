@@ -44,6 +44,39 @@ module Args =
         else
             None
 
+    let argsWithoutSubcommand () =
+        let args = args ()
+
+        if args.Length > 0 then
+            match subcommand () with
+            | Some _ -> args.[1..]
+            | None -> args
+        else
+            [||]
+
+    let containsArg (arg: string seq) =
+        let args = argsWithoutSubcommand ()
+        arg
+        |> Seq.exists (fun candidate ->
+            args
+            |> Array.exists (fun a -> String.Equals(a, candidate, StringComparison.OrdinalIgnoreCase)))
+
+    let getArgValue (arg: string seq) =
+        let args = argsWithoutSubcommand ()
+
+        arg
+        |> Seq.tryPick (fun candidate ->
+            args
+            |> Array.tryFindIndex (fun a ->
+                String.Equals(a, candidate, StringComparison.OrdinalIgnoreCase)
+                || a.StartsWith(candidate + ":", StringComparison.OrdinalIgnoreCase))
+            |> Option.bind (fun index ->
+                // F# Interactive normalizes options such as "-r value" to "-r:value".
+                if args.[index].StartsWith(candidate + ":", StringComparison.OrdinalIgnoreCase) then
+                    Some(args.[index].Substring(candidate.Length + 1))
+                elif index + 1 < args.Length then Some args.[index + 1]
+                else None))
+
     let hasSubcommand (sub: string) =
         match subcommand () with
         | Some s when String.Equals(s, sub, StringComparison.OrdinalIgnoreCase) -> true
@@ -376,6 +409,13 @@ module Build =
     open System
 
     let build () =
+        let runtimeAliases = [ "-r"; "--runtime" ]
+        let runtime =
+            match Args.getArgValue runtimeAliases with
+            | Some value when not (String.IsNullOrWhiteSpace value) && not (value.StartsWith "-") -> value
+            | None when not (Args.containsArg runtimeAliases) -> "linux-arm"
+            | _ -> failwith "Option -r/--runtime requires a runtime identifier, for example linux-arm64."
+
         let zig =
             match ToolDiscovery.findZig () with
             | Some tool -> tool
@@ -391,12 +431,12 @@ module Build =
                 failwith "llvm-objcopy not found."
 
         let extraPath = zig.BinDirectory + string IO.Path.PathSeparator + llvmObjcopy.BinDirectory
-        printfn "Building the project for linux-arm..."
+        printfn "Building the project for %s..." runtime
         RunCmd.run
             "dotnet"
             [ "publish"
               IO.Path.Combine(rootDir, "test-arm-aot", "test-arm-aot.fsproj")
-              "-r"; "linux-arm"
+              "-r"; runtime
               "-p:PublishAot=True"
               "-p:PublishTrimmed=True"
               "-p:PublishSingleFile=True"
@@ -418,7 +458,8 @@ Subcommands:
   build        Build the project for the specified target platform.
 
 Options:
-  -h, --help   Show this help.
+  -h, --help          Show this help.
+  -r, --runtime RID   Target runtime for build (default: linux-arm).
 
 Environment:
   ZIG_BIN      Optional path to a Zig executable; a valid binary takes priority.

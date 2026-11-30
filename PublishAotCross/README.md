@@ -22,6 +22,6 @@ This nuget package allows using [Zig](https://ziglang.org/) as the linker/sysroo
 
     If you skipped the second optional step to download llvm-objcopy, you must also pass `/p:StripSymbols=false` to the publish command, or you'll see an error instructing you to do that.
 
-    If LLVM is installed with a versioned executable name (for example, on Ubuntu), pass `-p:ObjCopyName=llvm-objcopy-18` or its full path. The repository's `./build.sh build` command discovers Zig and llvm-objcopy and passes the selected tools automatically when publishing `linux-arm`.
+    If LLVM is installed with a versioned executable name (for example, on Ubuntu), pass `-p:ObjCopyName=llvm-objcopy-18` or its full path. The repository's `./build.sh build` command discovers Zig and llvm-objcopy and passes the selected tools automatically. It publishes `linux-arm` by default; use `-r` or `--runtime` to select another runtime.
 
 Even though Zig allows crosscompiling for Windows as well, it's not possible to crosscompile PublishAot like this due to ABI differences (MSVC vs. MingW ABI).

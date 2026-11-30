@@ -39,9 +39,16 @@ On Windows, from PowerShell:
 
 The `tools` command prints the selected Zig and llvm-objcopy versions and paths.
 The `build` command restores and publishes the application for **`linux-arm`**
-(32-bit ARM with the hard-float ABI and glibc). This target is currently fixed in
-`Build.build` in [build.fsx](build.fsx); extra command-line arguments do not change
-the target or get forwarded to `dotnet publish`.
+(32-bit ARM with the hard-float ABI and glibc) by default. Use `-r` or `--runtime`
+to select another runtime identifier:
+
+```bash
+./build.sh build -r linux-arm64
+./build.sh build --runtime linux-musl-arm
+```
+
+The same options work with `build.bat`. A runtime option must be followed by a
+value. Other arguments are not forwarded to `dotnet publish`.
 
 Both launchers call the same F# script. It can also be invoked directly:
 
@@ -62,6 +69,9 @@ The default Release output is:
 ```text
 test-arm-aot/bin/Release/net11.0/linux-arm/publish/
 ```
+
+When selecting another runtime, replace `linux-arm` in this path with that runtime
+identifier. The deployment instructions below describe the default `linux-arm` target.
 
 Copy the `test-arm-aot` executable to a compatible ARM Linux system and run:
 
