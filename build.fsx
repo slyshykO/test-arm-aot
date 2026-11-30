@@ -33,14 +33,14 @@ module Args =
     let subcommand () =
         let args = args ()
 
-        if args.Length > 1 then
+        if args.Length > 0 then
             if
-                args.[1].StartsWith("--", StringComparison.OrdinalIgnoreCase)
-                || args.[1].StartsWith("-", StringComparison.OrdinalIgnoreCase)
+                args.[0].StartsWith("--", StringComparison.OrdinalIgnoreCase)
+                || args.[0].StartsWith("-", StringComparison.OrdinalIgnoreCase)
             then
                 None
             else
-                Some args.[1]
+                Some args.[0]
         else
             None
 
@@ -168,7 +168,7 @@ module ToolDiscovery =
                                 if name = "zig" then
                                     "^\\s*(" + versionPattern + ")\\s*$"
                                 else
-                                    @"\bclang version\s+(" + versionPattern + ")"
+                                    @"\bLLVM version\s+(" + versionPattern + ")"
 
                             let result = Regex.Match(output + "\n" + errors, pattern, RegexOptions.IgnoreCase)
 
@@ -239,11 +239,41 @@ module ToolDiscovery =
                 with _ ->
                     None)
 
+    let private executablePaths name directory =
+        seq {
+            yield Path.Combine(directory, executableName name)
+
+            if name = "llvm-objcopy" then
+                let versioned =
+                    try
+                        Directory.GetFiles(directory, "llvm-objcopy-*")
+                    with
+                    | :? IOException -> [||]
+                    | :? UnauthorizedAccessException -> [||]
+
+                let pattern =
+                    if isWindows then
+                        @"^llvm-objcopy-[0-9]+\.exe$"
+                    else
+                        @"^llvm-objcopy-[0-9]+$"
+
+                let options =
+                    if isWindows then
+                        RegexOptions.IgnoreCase
+                    else
+                        RegexOptions.None
+
+                yield!
+                    versioned
+                    |> Array.filter (fun path -> Regex.IsMatch(Path.GetFileName path, pattern, options))
+                    |> Array.sort
+        }
+
     let private newestIn name directories =
         let seen = HashSet<string>(pathComparer)
 
         directories
-        |> Seq.map (fun directory -> Path.Combine(directory, executableName name))
+        |> Seq.collect (executablePaths name)
         |> Seq.filter seen.Add
         |> Seq.choose (tryProbe name)
         |> Seq.fold
@@ -264,10 +294,10 @@ module ToolDiscovery =
         | Some tool -> Some tool
         | None -> findInstalled "zig"
 
-    let findClang () = findInstalled "clang"
+    let findLlvmObjcopy () = findInstalled "llvm-objcopy"
 
     let printTools () =
-        for name, findTool in [ "Zig", findZig; "Clang", findClang ] do
+        for name, findTool in [ "Zig", findZig; "llvm-objcopy", findLlvmObjcopy ] do
             match findTool () with
             | Some tool -> printfn "%s %s: %s" name tool.Version tool.Executable
             | None ->
@@ -278,10 +308,11 @@ let usage () =
     printfn
         """Usage:
   build.bat <subcommand> [options]
+  ./build.sh <subcommand> [options]
   dotnet fsi --exec build.fsx -- <subcommand> [options]
 
 Subcommands:
-  tools        Find Zig and Clang and print their versions and paths.
+  tools        Find Zig and llvm-objcopy (including llvm-objcopy-XX) and print their versions and paths.
 
 Options:
   -h, --help   Show this help.
