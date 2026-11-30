@@ -310,7 +310,7 @@ module RunCmd =
 
 
     [<Literal>]
-    let processTimeoutMs = 30000
+    let processTimeoutMs = 600000
 
     let isWindows =
         let pID = System.Environment.OSVersion.Platform
@@ -376,41 +376,35 @@ module Build =
     open System
 
     let build () =
-        let zigPath =
+        let zig =
             match ToolDiscovery.findZig () with
-            | Some tool ->
-                tool.Executable
-                |> System.IO.Path.GetFullPath
-                |> System.IO.Path.GetDirectoryName
-                |> fun dir ->
-                    if String.IsNullOrWhiteSpace dir then
-                        failwith "Zig executable path is invalid."
-                    else
-                        dir
+            | Some tool -> tool
             | None ->
                 eprintfn "Zig not found. Please install Zig or set ZIG_BIN environment variable."
                 failwith "Zig not found."
 
-        let llvmObjcopyPath =
+        let llvmObjcopy =
             match ToolDiscovery.findLlvmObjcopy () with
-            | Some tool ->
-                tool.Executable
-                |> System.IO.Path.GetFullPath
-                |> System.IO.Path.GetDirectoryName
-                |> fun dir ->
-                    if String.IsNullOrWhiteSpace dir then
-                        failwith "llvm-objcopy executable path is invalid."
-                    else
-                        dir
+            | Some tool -> tool
             | None ->
                 eprintfn "llvm-objcopy not found. Please install LLVM or ensure it's in your PATH."
                 failwith "llvm-objcopy not found."
 
-        let extraPath = zigPath + string IO.Path.PathSeparator + llvmObjcopyPath
-        RunCmd.run "dotnet" [ "publish"; "-r"; "linux-arm"; "-p:PublishAot=True" ] (Some [ ("PATH", extraPath) ])
-
-        printfn "Building the project..."
-        // Add your build logic here
+        let extraPath = zig.BinDirectory + string IO.Path.PathSeparator + llvmObjcopy.BinDirectory
+        printfn "Building the project for linux-arm..."
+        RunCmd.run
+            "dotnet"
+            [ "publish"
+              IO.Path.Combine(rootDir, "test-arm-aot", "test-arm-aot.fsproj")
+              "-r"; "linux-arm"
+              "-p:PublishAot=True"
+              "-p:PublishTrimmed=True"
+              "-p:PublishSingleFile=True"
+              "-p:InvariantGlobalization=True"
+              "-p:SatelliteResourceLanguages=en"
+              "-p:OptimizationPreference=Size"
+              "-p:ObjCopyName=" + llvmObjcopy.Executable ]
+            (Some [ ("PATH", extraPath); ("ZIG_BIN", zig.Executable) ])
 
 let usage () =
     printfn

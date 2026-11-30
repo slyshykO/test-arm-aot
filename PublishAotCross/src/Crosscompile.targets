@@ -27,7 +27,19 @@
   <Target Name="SetPathToClang"
           BeforeTargets="SetupOSSpecificProps">
 
-    <PrependPath Value="$(MSBuildThisFileDirectory)" />
+    <PrependPath Value="$(MSBuildThisFileDirectory)" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
+
+    <!-- Handle packages restored without Unix executable permissions. Keep an executable
+         copy in the project's intermediate directory instead of modifying the package. -->
+    <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+      <_PublishAotCrossClang>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)publish-aot-cross/clang'))</_PublishAotCrossClang>
+      <CppCompilerAndLinker>$(_PublishAotCrossClang)</CppCompilerAndLinker>
+      <CppCompilerAndLinkerAlternative />
+      <CppLinker>$(CppCompilerAndLinker)</CppLinker>
+    </PropertyGroup>
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)clang.sh" DestinationFiles="$(_PublishAotCrossClang)"
+          SkipUnchangedFiles="true" Condition="$([MSBuild]::IsOSPlatform('Linux'))" />
+    <Exec Command="chmod +x &quot;$(_PublishAotCrossClang)&quot;" Condition="$([MSBuild]::IsOSPlatform('Linux'))" />
 
   </Target>
 
@@ -35,6 +47,10 @@
   <Target Name="OverwriteTargetTriple"
           AfterTargets="SetupOSSpecificProps"
           BeforeTargets="LinkNative">
+
+    <ItemGroup>
+      <LinkerArg Remove="--target=$(TargetTriple)" />
+    </ItemGroup>
 
     <PropertyGroup>
       <CrossCompileRid />
@@ -49,6 +65,9 @@
       <TargetTriple Condition="'$(CrossCompileArch)' != ''">$(CrossCompileArch)-linux-gnu</TargetTriple>
       <TargetTriple Condition="'$(CrossCompileArch)' == 'arm' and !$(CrossCompileRid.StartsWith('linux-musl'))">thumb-linux-gnueabihf</TargetTriple>
       <TargetTriple Condition="'$(CrossCompileArch)' == 'arm' and  $(CrossCompileRid.StartsWith('linux-musl'))">thumb-linux-musleabihf</TargetTriple>
+      <!-- Current Zig supplies glibc for ARM, but not for the Thumb target.
+           ARM and Thumb objects can be linked together. Keep the Windows mapping. -->
+      <TargetTriple Condition="'$(CrossCompileArch)' == 'arm' and !$(CrossCompileRid.StartsWith('linux-musl')) and $([MSBuild]::IsOSPlatform('Linux'))">arm-linux-gnueabihf</TargetTriple>
       <TargetTriple Condition="'$(CrossCompileArch)' != '' and '$(CrossCompileArch)' != 'arm' and ($(CrossCompileRid.StartsWith('linux-musl')) or $(CrossCompileRid.StartsWith('alpine')))">$(CrossCompileArch)-linux-musl</TargetTriple>
     </PropertyGroup>
 
