@@ -66,8 +66,8 @@
       <TargetTriple Condition="'$(CrossCompileArch)' == 'arm' and !$(CrossCompileRid.StartsWith('linux-musl'))">thumb-linux-gnueabihf</TargetTriple>
       <TargetTriple Condition="'$(CrossCompileArch)' == 'arm' and  $(CrossCompileRid.StartsWith('linux-musl'))">thumb-linux-musleabihf</TargetTriple>
       <!-- Current Zig supplies glibc for ARM, but not for the Thumb target.
-           ARM and Thumb objects can be linked together. Keep the Windows mapping. -->
-      <TargetTriple Condition="'$(CrossCompileArch)' == 'arm' and !$(CrossCompileRid.StartsWith('linux-musl')) and $([MSBuild]::IsOSPlatform('Linux'))">arm-linux-gnueabihf</TargetTriple>
+           ARM and Thumb objects can be linked together on both hosts. -->
+      <TargetTriple Condition="'$(CrossCompileArch)' == 'arm' and !$(CrossCompileRid.StartsWith('linux-musl'))">arm-linux-gnueabihf</TargetTriple>
       <TargetTriple Condition="'$(CrossCompileArch)' != '' and '$(CrossCompileArch)' != 'arm' and ($(CrossCompileRid.StartsWith('linux-musl')) or $(CrossCompileRid.StartsWith('alpine')))">$(CrossCompileArch)-linux-musl</TargetTriple>
     </PropertyGroup>
 

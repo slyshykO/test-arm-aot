@@ -102,8 +102,10 @@ Otherwise, the script searches these installation directories recursively:
 For each tool, it selects the newest reported version found in those directories.
 If none is found there, it searches `PATH`. llvm-objcopy discovery accepts both
 the plain executable name and numeric suffixes such as `llvm-objcopy-18`, with
-`.exe` on Windows. The selected llvm-objcopy executable is passed directly to
-MSBuild, so an unversioned alias is unnecessary.
+`.exe` on Windows. On Linux, the selected llvm-objcopy executable's full path is
+passed to MSBuild. On Windows, its filename is passed with its directory prepended
+to `PATH`, because .NET's `where /Q` probe rejects drive-qualified paths. Versioned
+filenames are preserved, so an unversioned alias is unnecessary.
 
 ## How cross-compilation works
 
@@ -116,7 +118,7 @@ enable Zig-based linking for Linux targets from either supported host:
 - **Windows:** the existing `clang.cmd` wrapper is added to the tool search path.
 
 The wrappers invoke `zig cc` and adjust linker arguments for Native AOT. The
-targets also select the target triple; Linux-host builds of `linux-arm` use
+targets also select the target triple; builds of `linux-arm` on both hosts use
 `arm-linux-gnueabihf` because the installed Zig's glibc support does not cover
 the older Thumb target mapping.
 
@@ -137,9 +139,10 @@ component's usage and other target mappings.
 ## Validation and current limitations
 
 Linux-host publishing has been verified on Ubuntu 24.04 with .NET SDK 11.0.100,
-Zig 0.17.1, and LLVM 18.1.8. The resulting file was checked as a stripped ARM
-hard-float ELF executable. Execution on ARM hardware and the Windows build were
-not part of that validation.
+Zig 0.17.1, and LLVM 18.1.8. Windows-host publishing has also been verified with
+.NET SDK 11.0.100, Zig 0.17.1, and LLVM 21.1.7. The resulting files were checked as
+stripped ARM hard-float ELF executables. Execution on ARM hardware was not part
+of that validation.
 
 The sample currently assumes `/proc/cpuinfo` contains a `model name` entry when
 the file exists. Some ARM systems use different fields, so the sample may need

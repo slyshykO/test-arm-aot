@@ -431,6 +431,15 @@ module Build =
                 failwith "llvm-objcopy not found."
 
         let extraPath = zig.BinDirectory + string IO.Path.PathSeparator + llvmObjcopy.BinDirectory
+        // Native AOT probes ObjCopyName with `where /Q` on Windows, which
+        // rejects drive-qualified paths. Its directory is already on PATH.
+        // Keep the full path on Unix, where `command -v` accepts it.
+        let objCopyName =
+            if OperatingSystem.IsWindows() then
+                IO.Path.GetFileName llvmObjcopy.Executable
+            else
+                llvmObjcopy.Executable
+
         printfn "Building the project for %s..." runtime
         RunCmd.run
             "dotnet"
@@ -443,7 +452,7 @@ module Build =
               "-p:InvariantGlobalization=True"
               "-p:SatelliteResourceLanguages=en"
               "-p:OptimizationPreference=Size"
-              "-p:ObjCopyName=" + llvmObjcopy.Executable ]
+              "-p:ObjCopyName=" + objCopyName ]
             (Some [ ("PATH", extraPath); ("ZIG_BIN", zig.Executable) ])
 
 let usage () =
