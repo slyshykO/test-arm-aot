@@ -50,6 +50,21 @@ to select another runtime identifier:
 The same options work with `build.bat`. A runtime option must be followed by a
 value. Other arguments are not forwarded to `dotnet publish`.
 
+To run the build inside a WSL distribution from Windows, pass `--wsl` followed
+by its installed distribution name:
+
+```powershell
+.\build.bat build --wsl Ubuntu
+.\build.bat build --wsl WLinux -r linux-arm64
+```
+
+This runs the same build script in the selected distribution, using its .NET 11
+SDK, Zig, and llvm-objcopy. The Windows launcher also needs .NET to run the script.
+The project directory is shared through WSL, and output stays in the usual
+`test-arm-aot/bin/Release/net11.0/<runtime>/publish/` directory. You can list
+installed distribution names with `wsl --list --quiet`. The `--wsl` option is
+only supported when launching from Windows and requires a distribution name.
+
 Both launchers call the same F# script. It can also be invoked directly:
 
 ```bash

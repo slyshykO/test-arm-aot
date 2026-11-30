@@ -408,14 +408,7 @@ module RunCmd =
 module Build =
     open System
 
-    let build () =
-        let runtimeAliases = [ "-r"; "--runtime" ]
-        let runtime =
-            match Args.getArgValue runtimeAliases with
-            | Some value when not (String.IsNullOrWhiteSpace value) && not (value.StartsWith "-") -> value
-            | None when not (Args.containsArg runtimeAliases) -> "linux-arm"
-            | _ -> failwith "Option -r/--runtime requires a runtime identifier, for example linux-arm64."
-
+    let private buildLocal runtime =
         let zig =
             match ToolDiscovery.findZig () with
             | Some tool -> tool
@@ -455,6 +448,36 @@ module Build =
               "-p:ObjCopyName=" + objCopyName ]
             (Some [ ("PATH", extraPath); ("ZIG_BIN", zig.Executable) ])
 
+    let build () =
+        let runtimeAliases = [ "-r"; "--runtime" ]
+        let runtime =
+            match Args.getArgValue runtimeAliases with
+            | Some value when not (String.IsNullOrWhiteSpace value) && not (value.StartsWith "-") -> value
+            | None when not (Args.containsArg runtimeAliases) -> "linux-arm"
+            | _ -> failwith "Option -r/--runtime requires a runtime identifier, for example linux-arm64."
+
+        let wslDistribution =
+            match Args.getArgValue [ "--wsl" ] with
+            | Some value when not (String.IsNullOrWhiteSpace value) && not (value.StartsWith "-") -> Some value
+            | None when not (Args.containsArg [ "--wsl" ]) -> None
+            | _ -> failwith "Option --wsl requires a WSL distribution name, for example Ubuntu."
+
+        match wslDistribution with
+        | None -> buildLocal runtime
+        | Some _ when not (OperatingSystem.IsWindows()) ->
+            failwith "Option --wsl is only supported when launching the build from Windows."
+        | Some distribution ->
+            printfn "Building in WSL distribution %s..." distribution
+            // WSL accepts an absolute Windows path for --cd and translates it.
+            // Omit --wsl in the child so it builds locally with the Linux tools.
+            RunCmd.run
+                "wsl.exe"
+                [ "--distribution"; distribution
+                  "--cd"; rootDir
+                  "--exec"; "dotnet"; "fsi"; "--exec"; "build.fsx"; "--"
+                  "build"; "--runtime"; runtime ]
+                None
+
 let usage () =
     printfn
         """Usage:
@@ -469,6 +492,7 @@ Subcommands:
 Options:
   -h, --help          Show this help.
   -r, --runtime RID   Target runtime for build (default: linux-arm).
+  --wsl DISTRO        Run build in the named WSL distribution (Windows only).
 
 Environment:
   ZIG_BIN      Optional path to a Zig executable; a valid binary takes priority.
