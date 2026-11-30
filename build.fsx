@@ -56,6 +56,7 @@ module Args =
 
     let containsArg (arg: string seq) =
         let args = argsWithoutSubcommand ()
+
         arg
         |> Seq.exists (fun candidate ->
             args
@@ -74,8 +75,10 @@ module Args =
                 // F# Interactive normalizes options such as "-r value" to "-r:value".
                 if args.[index].StartsWith(candidate + ":", StringComparison.OrdinalIgnoreCase) then
                     Some(args.[index].Substring(candidate.Length + 1))
-                elif index + 1 < args.Length then Some args.[index + 1]
-                else None))
+                elif index + 1 < args.Length then
+                    Some args.[index + 1]
+                else
+                    None))
 
     let hasSubcommand (sub: string) =
         match subcommand () with
@@ -346,11 +349,11 @@ module RunCmd =
     let processTimeoutMs = 600000
 
     let isWindows =
-        let pID = System.Environment.OSVersion.Platform
+        let pID = Environment.OSVersion.Platform
         pID = PlatformID.Win32NT || pID = PlatformID.Win32Windows
 
     let isUnix =
-        let pID = System.Environment.OSVersion.Platform
+        let pID = Environment.OSVersion.Platform
         pID = PlatformID.Unix
 
     let shell () =
@@ -423,7 +426,8 @@ module Build =
                 eprintfn "llvm-objcopy not found. Please install LLVM or ensure it's in your PATH."
                 failwith "llvm-objcopy not found."
 
-        let extraPath = zig.BinDirectory + string IO.Path.PathSeparator + llvmObjcopy.BinDirectory
+        let extraPath =
+            zig.BinDirectory + string IO.Path.PathSeparator + llvmObjcopy.BinDirectory
         // Native AOT probes ObjCopyName with `where /Q` on Windows, which
         // rejects drive-qualified paths. Its directory is already on PATH.
         // Keep the full path on Unix, where `command -v` accepts it.
@@ -434,22 +438,27 @@ module Build =
                 llvmObjcopy.Executable
 
         printfn "Building the project for %s..." runtime
+
         RunCmd.run
             "dotnet"
-            [ "publish"
-              IO.Path.Combine(rootDir, "test-arm-aot", "test-arm-aot.fsproj")
-              "-r"; runtime
-              "-p:PublishAot=True"
-              "-p:PublishTrimmed=True"
-              "-p:PublishSingleFile=True"
-              "-p:InvariantGlobalization=True"
-              "-p:SatelliteResourceLanguages=en"
-              "-p:OptimizationPreference=Size"
-              "-p:ObjCopyName=" + objCopyName ]
+            [
+                "publish"
+                IO.Path.Combine(rootDir, "test-arm-aot", "test-arm-aot.fsproj")
+                "-r"
+                runtime
+                "-p:PublishAot=True"
+                "-p:PublishTrimmed=True"
+                "-p:PublishSingleFile=True"
+                "-p:InvariantGlobalization=True"
+                "-p:SatelliteResourceLanguages=en"
+                "-p:OptimizationPreference=Size"
+                "-p:ObjCopyName=" + objCopyName
+            ]
             (Some [ ("PATH", extraPath); ("ZIG_BIN", zig.Executable) ])
 
     let build () =
         let runtimeAliases = [ "-r"; "--runtime" ]
+
         let runtime =
             match Args.getArgValue runtimeAliases with
             | Some value when not (String.IsNullOrWhiteSpace value) && not (value.StartsWith "-") -> value
@@ -472,10 +481,21 @@ module Build =
             // Omit --wsl in the child so it builds locally with the Linux tools.
             RunCmd.run
                 "wsl.exe"
-                [ "--distribution"; distribution
-                  "--cd"; rootDir
-                  "--exec"; "dotnet"; "fsi"; "--exec"; "build.fsx"; "--"
-                  "build"; "--runtime"; runtime ]
+                [
+                    "--distribution"
+                    distribution
+                    "--cd"
+                    rootDir
+                    "--exec"
+                    "dotnet"
+                    "fsi"
+                    "--exec"
+                    "build.fsx"
+                    "--"
+                    "build"
+                    "--runtime"
+                    runtime
+                ]
                 None
 
 let usage () =

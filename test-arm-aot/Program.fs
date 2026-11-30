@@ -1,6 +1,12 @@
-﻿
-open System
+﻿open System
 open FSharpPlus
+
+module AppResult =
+    [<Literal>]
+    let Success = 0
+
+    [<Literal>]
+    let Failure = 1
 
 let inline pr (s: string) = Console.Write s
 
@@ -22,4 +28,4 @@ let main _argv =
     else
         prn "Hello World from F#!"
 
-    0 // return an integer exit code
+    AppResult.Success // return an integer exit code
