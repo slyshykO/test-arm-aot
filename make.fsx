@@ -421,6 +421,11 @@ module Build =
     let private outputDirectory runtime =
         IO.Path.Combine(rootDir, "artifacts", runtime)
 
+    let private reportExecutable runtime =
+        let fileName = if runtime = "win-x64" then "test-arm-aot.exe" else "test-arm-aot"
+        let executablePath = IO.Path.Combine(outputDirectory runtime, fileName)
+        Console.WriteLine($"Published executable: {executablePath}")
+
     let private buildLocal runtime =
         let zig =
             match ToolDiscovery.findZig () with
@@ -472,6 +477,8 @@ module Build =
                 "-p:ObjCopyName=" + objCopyName
             ]
             (Some [ ("PATH", extraPath); ("ZIG_BIN", zig.Executable) ])
+
+        reportExecutable runtime
 
     let build () =
         let runtimeAliases = [ "-r"; "--runtime" ]
