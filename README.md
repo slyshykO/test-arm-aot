@@ -26,15 +26,15 @@ paths inherited by WSL.
 Run these commands from the repository root on Ubuntu or another Linux host:
 
 ```bash
-./build.sh tools
-./build.sh build
+./make.sh tools
+./make.sh build
 ```
 
 On Windows, from PowerShell:
 
 ```powershell
-.\build.bat tools
-.\build.bat build
+.\make.bat tools
+.\make.bat build
 ```
 
 The `tools` command prints the selected Zig and llvm-objcopy versions and paths.
@@ -43,19 +43,19 @@ The `build` command restores and publishes the application for **`linux-arm`**
 to select another runtime identifier:
 
 ```bash
-./build.sh build -r linux-arm64
-./build.sh build --runtime linux-musl-arm
+./make.sh build -r linux-arm64
+./make.sh build --runtime linux-musl-arm
 ```
 
-The same options work with `build.bat`. A runtime option must be followed by a
+The same options work with `make.bat`. A runtime option must be followed by a
 value. Other arguments are not forwarded to `dotnet publish`.
 
 To run the build inside a WSL distribution from Windows, pass `--wsl` followed
 by its installed distribution name:
 
 ```powershell
-.\build.bat build --wsl Ubuntu
-.\build.bat build --wsl WLinux -r linux-arm64
+.\make.bat build --wsl Ubuntu
+.\make.bat build --wsl WLinux -r linux-arm64
 ```
 
 This runs the same build script in the selected distribution, using its .NET 11
@@ -68,9 +68,9 @@ only supported when launching from Windows and requires a distribution name.
 Both launchers call the same F# script. It can also be invoked directly:
 
 ```bash
-dotnet fsi --exec build.fsx -- tools
-dotnet fsi --exec build.fsx -- build
-dotnet fsi --exec build.fsx -- --help
+dotnet fsi --exec make.fsx -- tools
+dotnet fsi --exec make.fsx -- build
+dotnet fsi --exec make.fsx -- --help
 ```
 
 Publishing enables Native AOT, trimming, single-file publishing, invariant
@@ -105,7 +105,7 @@ It cannot run directly on an x64 development machine without ARM emulation.
 For Zig, a valid `ZIG_BIN` environment variable takes priority. For example:
 
 ```bash
-ZIG_BIN=/opt/zig/zig ./build.sh build
+ZIG_BIN=/opt/zig/zig ./make.sh build
 ```
 
 Otherwise, the script searches these installation directories recursively:
@@ -146,8 +146,8 @@ component's usage and other target mappings.
 | --- | --- |
 | `test-arm-aot/Program.fs` | Console application. |
 | `test-arm-aot/test-arm-aot.fsproj` | .NET 11 project, FSharpPlus dependency, and local targets import. |
-| `build.fsx` | Tool discovery, child-process environment setup, and publishing. |
-| `build.sh` / `build.bat` | Linux and Windows launchers. |
+| `make.fsx` | Tool discovery, child-process environment setup, and publishing. |
+| `make.sh` / `make.bat` | Linux and Windows launchers. |
 | `PublishAotCross/src/` | MSBuild targets, Zig wrappers, and NuGet packaging definition. |
 | `PublishAotCross/test/` | Separate C# sample for the bundled cross-compilation targets. |
 

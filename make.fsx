@@ -490,7 +490,7 @@ module Build =
                     "dotnet"
                     "fsi"
                     "--exec"
-                    "build.fsx"
+                    "make.fsx"
                     "--"
                     "build"
                     "--runtime"
@@ -501,9 +501,9 @@ module Build =
 let usage () =
     printfn
         """Usage:
-  build.bat <subcommand> [options]
-  ./build.sh <subcommand> [options]
-  dotnet fsi --exec build.fsx -- <subcommand> [options]
+  make.bat <subcommand> [options]
+  ./make.sh <subcommand> [options]
+  dotnet fsi --exec make.fsx -- <subcommand> [options]
 
 Subcommands:
   tools        Find Zig and llvm-objcopy (including llvm-objcopy-XX) and print their versions and paths.
