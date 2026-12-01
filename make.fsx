@@ -416,6 +416,10 @@ module RunCmd =
 
 module Build =
     open System
+    open System.Runtime.InteropServices
+
+    let private outputDirectory runtime =
+        IO.Path.Combine(rootDir, "artifacts", runtime)
 
     let private buildLocal runtime =
         let zig =
@@ -450,8 +454,15 @@ module Build =
             [
                 "publish"
                 IO.Path.Combine(rootDir, "test-arm-aot", "test-arm-aot.fsproj")
+                "-c"
+                "Release"
                 "-r"
                 runtime
+                "--artifacts-path"
+                // Keep host-specific NuGet paths out of the editor's obj directory.
+                IO.Path.Combine(rootDir, "artifacts", "build", RuntimeInformation.RuntimeIdentifier, runtime)
+                "--output"
+                outputDirectory runtime
                 "-p:PublishAot=True"
                 "-p:PublishTrimmed=True"
                 "-p:PublishSingleFile=True"
